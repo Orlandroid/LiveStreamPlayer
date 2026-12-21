@@ -1,0 +1,66 @@
+# Built application files
+*.apk
+*.ap_
+*.aab
+
+# Files for the Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+
+# Gradle files
+.gradle/
+build/
+**/build/
+
+# Local configuration file (sdk path, etc.)
+local.properties
+
+# IDE files
+.idea/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/dictionaries
+.idea/shelf
+.idea/compiler.xml
+.idea/jarRepositories.xml
+.idea/inspectionProfiles/profiles_settings.xml
+.idea/assetWizardSettings.xml
+.idea/modules.xml
+.idea/libraries/
+.idea/caches/
+.idea/navEditor.xml
+
+# Intellij IDEA specific files
+*.iml
+*.iws
+*.ipr
+*.swp
+*.swo
+*.swn
+
+# OS specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Native libraries
+.externalNativeBuild/
+.cxx/
+
+# Captures from Android Studio
+/captures
+
+# Linting/Analysis
+.sonarlint/

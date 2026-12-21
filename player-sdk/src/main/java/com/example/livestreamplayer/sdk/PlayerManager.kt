@@ -1,0 +1,122 @@
+package com.example.livestreamplayer.sdk
+
+import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+data class PlayerUiState(
+    val isPlaying: Boolean = false,
+    val playbackState: Int = Player.STATE_IDLE,
+    val currentPosition: Long = 0L,
+    val duration: Long = 0L,
+    val bufferedPosition: Long = 0L,
+    val isLive: Boolean = false,
+    val errorMessage: String? = null,
+    val currentQuality: String = "Auto"
+)
+
+class PlayerManager(private val context: Context) {
+    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build()
+
+    private val _uiState = MutableStateFlow(PlayerUiState())
+    val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    private val coroutineScope = CoroutineScope(Dispatchers.Main + Job())
+    private var progressJob: Job? = null
+
+    init {
+        exoPlayer.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                _uiState.value = _uiState.value.copy(playbackState = playbackState)
+                if (playbackState == Player.STATE_READY) {
+                    _uiState.value = _uiState.value.copy(
+                        duration = exoPlayer.duration.coerceAtLeast(0L),
+                        isLive = exoPlayer.isCurrentWindowDynamic
+                    )
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                _uiState.value = _uiState.value.copy(
+                    errorMessage = error.message ?: "Unknown playback error"
+                )
+            }
+        })
+
+        startProgressTracking()
+    }
+
+    private fun startProgressTracking() {
+        progressJob?.cancel()
+        progressJob = coroutineScope.launch {
+            while (isActive) {
+                if (exoPlayer.isPlaying) {
+                    _uiState.value = _uiState.value.copy(
+                        currentPosition = exoPlayer.currentPosition,
+                        bufferedPosition = exoPlayer.bufferedPosition,
+                        duration = exoPlayer.duration.coerceAtLeast(0L),
+                        isLive = exoPlayer.isCurrentWindowDynamic
+                    )
+                }
+                delay(500L)
+            }
+        }
+    }
+
+    fun prepareAndPlay(url: String, isHls: Boolean = true, isDash: Boolean = false) {
+        val mimeType = when {
+            isHls -> MimeTypes.APPLICATION_M3U8
+            isDash -> MimeTypes.APPLICATION_MPD
+            else -> null
+        }
+
+        val mediaItemBuilder = MediaItem.Builder().setUri(url)
+        if (mimeType != null) {
+            mediaItemBuilder.setMimeType(mimeType)
+        }
+
+        val mediaItem = mediaItemBuilder.build()
+        exoPlayer.setMediaItem(mediaItem)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
+    }
+
+    fun play() {
+        exoPlayer.play()
+    }
+
+    fun pause() {
+        exoPlayer.pause()
+    }
+
+    fun seekTo(positionMs: Long) {
+        exoPlayer.seekTo(positionMs)
+    }
+
+    fun seekToLiveEdge() {
+        if (exoPlayer.isCurrentWindowDynamic) {
+            exoPlayer.seekToDefaultPosition()
+        }
+    }
+
+    fun release() {
+        progressJob?.cancel()
+        exoPlayer.release()
+    }
+}
