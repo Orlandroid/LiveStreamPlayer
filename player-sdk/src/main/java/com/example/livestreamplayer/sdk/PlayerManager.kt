@@ -31,7 +31,9 @@ data class PlayerUiState(
 )
 
 @Singleton
-class PlayerManager @Inject constructor(@ApplicationContext private val context: Context) {
+class PlayerManager @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) {
     val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build()
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -41,7 +43,12 @@ class PlayerManager @Inject constructor(@ApplicationContext private val context:
     private var progressJob: Job? = null
 
     init {
-        exoPlayer.addListener(object : Player.Listener {
+        exoPlayer.addListener(createPlayerListener())
+        startProgressTracking()
+    }
+
+    private fun createPlayerListener(): Player.Listener {
+        return object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
             }
@@ -61,9 +68,7 @@ class PlayerManager @Inject constructor(@ApplicationContext private val context:
                     errorMessage = error.message ?: "Unknown playback error"
                 )
             }
-        })
-
-        startProgressTracking()
+        }
     }
 
     private fun startProgressTracking() {
