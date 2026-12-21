@@ -6,6 +6,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
 
 data class PlayerUiState(
     val isPlaying: Boolean = false,
@@ -27,7 +30,8 @@ data class PlayerUiState(
     val currentQuality: String = "Auto"
 )
 
-class PlayerManager(private val context: Context) {
+@Singleton
+class PlayerManager @Inject constructor(@ApplicationContext private val context: Context) {
     val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build()
 
     private val _uiState = MutableStateFlow(PlayerUiState())

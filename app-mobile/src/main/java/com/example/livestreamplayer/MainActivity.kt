@@ -25,14 +25,17 @@ import com.example.livestreamplayer.sdk.StreamItem
 import com.example.livestreamplayer.sdk.StreamRepository
 import com.example.livestreamplayer.sdk.StreamType
 import com.example.livestreamplayer.ui.theme.LiveStreamPlayerTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private lateinit var playerManager: PlayerManager
+    @Inject
+    lateinit var playerManager: PlayerManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        playerManager = PlayerManager(this)
 
         setContent {
             LiveStreamPlayerTheme {
