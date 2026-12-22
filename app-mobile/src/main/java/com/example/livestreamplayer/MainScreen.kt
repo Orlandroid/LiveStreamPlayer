@@ -1,6 +1,7 @@
 package com.example.livestreamplayer
 
 import android.content.res.Configuration
+import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,36 +13,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.example.livestreamplayer.sdk.PlayerManager
 import com.example.livestreamplayer.sdk.PlayerUiState
 import com.example.livestreamplayer.sdk.StreamItem
 import com.example.livestreamplayer.sdk.StreamRepository
-import com.example.livestreamplayer.sdk.StreamType
+import com.example.livestreamplayer.sdk.VideoQuality
+import com.example.livestreamplayer.ui.theme.LiveStreamPlayerTheme
 
 @Composable
 fun MainScreen(
-    playerManager: PlayerManager,
+    viewModel: MainViewModel = hiltViewModel(),
     modifier: Modifier = Modifier
 ) {
-    val uiState by playerManager.uiState.collectAsState()
-    var selectedStream by remember { mutableStateOf<StreamItem?>(StreamRepository.sampleStreams.first()) }
+    val uiState by viewModel.uiState.collectAsState()
+    val selectedStream = viewModel.selectedStream
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    LaunchedEffect(selectedStream) {
-        selectedStream?.let { stream ->
-            val isHls = stream.type == StreamType.HLS_LIVE || stream.type == StreamType.HLS_VOD
-            val isDash = stream.type == StreamType.DASH_LIVE || stream.type == StreamType.DASH_VOD
-            playerManager.prepareAndPlay(stream.url, isHls = isHls, isDash = isDash)
-        }
-    }
-
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier.fillMaxSize()
+    ) {
         VideoPlayerSection(
-            playerManager = playerManager,
+            playerManager = viewModel.playerManager,
             isLandscape = isLandscape,
             isLive = uiState.isLive
         )
@@ -51,33 +50,34 @@ fun MainScreen(
                 PlayerControlsSection(
                     stream = stream,
                     uiState = uiState,
-                    playerManager = playerManager
+                    onPlayPauseClick = { viewModel.togglePlayPause() },
+                    onGoLiveClick = { viewModel.seekToLiveEdge() },
+                    onRetryClick = { viewModel.retry() },
+                    onQualitySelected = { viewModel.setQuality(it) }
                 )
 
                 HorizontalDivider()
 
                 StreamListSection(
                     streams = StreamRepository.sampleStreams,
-                    onStreamSelected = { selectedStream = it }
+                    onStreamSelected = { viewModel.selectStream(it) }
                 )
             }
         }
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun VideoPlayerSection(
     playerManager: PlayerManager,
     isLandscape: Boolean,
     isLive: Boolean
 ) {
-    val configuration = LocalConfiguration.current
-    val height = if (isLandscape) configuration.screenHeightDp.dp else 240.dp
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(height)
+            .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier.height(256.dp))
             .background(Color.Black)
     ) {
         AndroidView(
@@ -106,7 +106,10 @@ private fun VideoPlayerSection(
 private fun PlayerControlsSection(
     stream: StreamItem,
     uiState: PlayerUiState,
-    playerManager: PlayerManager
+    onPlayPauseClick: () -> Unit,
+    onGoLiveClick: () -> Unit,
+    onRetryClick: () -> Unit,
+    onQualitySelected: (VideoQuality) -> Unit
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
         Text(text = stream.title, style = MaterialTheme.typography.titleLarge)
@@ -119,27 +122,52 @@ private fun PlayerControlsSection(
         Spacer(modifier = Modifier.height(12.dp))
 
         if (uiState.errorMessage != null) {
-            Text(
-                text = "Error: ${uiState.errorMessage}",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Error: ${uiState.errorMessage}",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(onClick = onRetryClick) {
+                    Text("Retry")
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = "Quality:", style = MaterialTheme.typography.bodyMedium)
+            uiState.availableQualities.forEach { quality ->
+                FilterChip(
+                    selected = uiState.currentQuality == quality,
+                    onClick = { onQualitySelected(quality) },
+                    label = { Text(quality.label) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(onClick = {
-                if (uiState.isPlaying) playerManager.pause() else playerManager.play()
-            }) {
+            Button(onClick = onPlayPauseClick) {
                 Text(if (uiState.isPlaying) "Pause" else "Play")
             }
 
             if (uiState.isLive) {
-                OutlinedButton(onClick = { playerManager.seekToLiveEdge() }) {
+                OutlinedButton(onClick = onGoLiveClick) {
                     Text("Go Live")
                 }
             }
@@ -177,5 +205,31 @@ private fun StreamListSection(
                 }
             }
         }
+    }
+}
+
+@Preview(name = "Player Controls Preview", showBackground = true)
+@Composable
+fun PlayerControlsSectionPreview() {
+    LiveStreamPlayerTheme {
+        PlayerControlsSection(
+            stream = StreamRepository.sampleStreams.first(),
+            uiState = PlayerUiState(isPlaying = false, isLive = true),
+            onPlayPauseClick = {},
+            onGoLiveClick = {},
+            onRetryClick = {},
+            onQualitySelected = {}
+        )
+    }
+}
+
+@Preview(name = "Stream List Preview", showBackground = true)
+@Composable
+fun StreamListSectionPreview() {
+    LiveStreamPlayerTheme {
+        StreamListSection(
+            streams = StreamRepository.sampleStreams,
+            onStreamSelected = {}
+        )
     }
 }

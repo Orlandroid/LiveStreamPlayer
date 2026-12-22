@@ -1,11 +1,14 @@
 package com.example.livestreamplayer.sdk
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +21,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
+
+enum class VideoQuality(val label: String, val height: Int?) {
+    AUTO("Auto", null),
+    P1080("1080p", 1080),
+    P720("720p", 720),
+    P480("480p", 480)
+}
 
 data class PlayerUiState(
     val isPlaying: Boolean = false,
@@ -27,14 +38,19 @@ data class PlayerUiState(
     val bufferedPosition: Long = 0L,
     val isLive: Boolean = false,
     val errorMessage: String? = null,
-    val currentQuality: String = "Auto"
+    val currentQuality: VideoQuality = VideoQuality.AUTO,
+    val availableQualities: List<VideoQuality> = VideoQuality.entries
 )
 
+@UnstableApi
 @Singleton
 class PlayerManager @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context).build()
+    private val trackSelector = DefaultTrackSelector(context)
+    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context)
+        .setTrackSelector(trackSelector)
+        .build()
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -83,12 +99,16 @@ class PlayerManager @Inject constructor(
                         isLive = exoPlayer.isCurrentWindowDynamic
                     )
                 }
-                delay(500L)
+                delay(500L.milliseconds)
             }
         }
     }
 
-    fun prepareAndPlay(url: String, isHls: Boolean = true, isDash: Boolean = false) {
+    fun prepareAndPlay(
+        url: String,
+        isHls: Boolean = true,
+        isDash: Boolean = false
+    ) {
         val mimeType = when {
             isHls -> MimeTypes.APPLICATION_M3U8
             isDash -> MimeTypes.APPLICATION_MPD
@@ -104,6 +124,24 @@ class PlayerManager @Inject constructor(
         exoPlayer.setMediaItem(mediaItem)
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
+    }
+
+    fun setQuality(quality: VideoQuality) {
+        val builder = trackSelector.buildUponParameters()
+        if (quality.height == null) {
+            builder.clearVideoSizeConstraints()
+        } else {
+            builder.setMaxVideoSize(Integer.MAX_VALUE, quality.height)
+            builder.setMinVideoSize(0, quality.height)
+        }
+        trackSelector.setParameters(builder)
+        _uiState.value = _uiState.value.copy(currentQuality = quality)
+    }
+
+    fun retry() {
+        _uiState.value = _uiState.value.copy(errorMessage = null)
+        exoPlayer.prepare()
+        exoPlayer.play()
     }
 
     fun play() {
