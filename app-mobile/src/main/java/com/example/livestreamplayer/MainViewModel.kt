@@ -25,6 +25,10 @@ class MainViewModel
         private set
 
     val uiState = playerManager.uiState
+    val qoeMetrics = playerManager.qoeMetrics
+
+    var showQoePanel by mutableStateOf(false)
+        private set
 
     init {
         selectedStream?.let { stream ->
@@ -61,6 +65,10 @@ class MainViewModel
 
     fun retry() {
         playerManager.retry()
+    }
+
+    fun toggleQoePanel() {
+        showQoePanel = !showQoePanel
     }
 
     override fun onCleared() {

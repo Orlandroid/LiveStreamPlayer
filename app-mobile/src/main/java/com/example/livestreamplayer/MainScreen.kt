@@ -21,6 +21,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.example.livestreamplayer.sdk.PlayerManager
 import com.example.livestreamplayer.sdk.PlayerUiState
+import com.example.livestreamplayer.sdk.QoeMetrics
 import com.example.livestreamplayer.sdk.StreamItem
 import com.example.livestreamplayer.sdk.StreamRepository
 import com.example.livestreamplayer.sdk.VideoQuality
@@ -32,6 +33,7 @@ fun MainScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val qoeMetrics by viewModel.qoeMetrics.collectAsState()
     val selectedStream = viewModel.selectedStream
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -47,13 +49,22 @@ fun MainScreen(
 
         if (!isLandscape) {
             selectedStream?.let { stream ->
+                if (viewModel.showQoePanel) {
+                    QoeOverlayPanel(
+                        metrics = qoeMetrics,
+                        onClose = { viewModel.toggleQoePanel() }
+                    )
+                }
+
                 PlayerControlsSection(
                     stream = stream,
                     uiState = uiState,
+                    showQoePanel = viewModel.showQoePanel,
                     onPlayPauseClick = { viewModel.togglePlayPause() },
                     onGoLiveClick = { viewModel.seekToLiveEdge() },
                     onRetryClick = { viewModel.retry() },
-                    onQualitySelected = { viewModel.setQuality(it) }
+                    onQualitySelected = { viewModel.setQuality(it) },
+                    onToggleQoe = { viewModel.toggleQoePanel() }
                 )
 
                 HorizontalDivider()
@@ -103,21 +114,67 @@ private fun VideoPlayerSection(
 }
 
 @Composable
+private fun QoeOverlayPanel(
+    metrics: QoeMetrics,
+    onClose: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("📊 QoE Metrics Panel", style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = onClose) {
+                    Text("Close")
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("Startup Time: ${metrics.startupTimeMs} ms", style = MaterialTheme.typography.bodySmall)
+            Text("Resolution: ${metrics.currentResolution}", style = MaterialTheme.typography.bodySmall)
+            Text("Bitrate: ${metrics.currentBitrateKbps} kbps", style = MaterialTheme.typography.bodySmall)
+            Text("Est. Bandwidth: ${metrics.estimatedBandwidthKbps} kbps", style = MaterialTheme.typography.bodySmall)
+            Text("Rebuffers: ${metrics.rebufferCount} (${metrics.totalRebufferMs} ms)", style = MaterialTheme.typography.bodySmall)
+            Text("Dropped Frames: ${metrics.droppedFrames}", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
 private fun PlayerControlsSection(
     stream: StreamItem,
     uiState: PlayerUiState,
+    showQoePanel: Boolean,
     onPlayPauseClick: () -> Unit,
     onGoLiveClick: () -> Unit,
     onRetryClick: () -> Unit,
-    onQualitySelected: (VideoQuality) -> Unit
+    onQualitySelected: (VideoQuality) -> Unit,
+    onToggleQoe: () -> Unit
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
-        Text(text = stream.title, style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = stream.description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = stream.title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = stream.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            OutlinedButton(onClick = onToggleQoe) {
+                Text(if (showQoePanel) "Hide QoE" else "QoE Stats")
+            }
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -215,10 +272,12 @@ fun PlayerControlsSectionPreview() {
         PlayerControlsSection(
             stream = StreamRepository.sampleStreams.first(),
             uiState = PlayerUiState(isPlaying = false, isLive = true),
+            showQoePanel = false,
             onPlayPauseClick = {},
             onGoLiveClick = {},
             onRetryClick = {},
-            onQualitySelected = {}
+            onQualitySelected = {},
+            onToggleQoe = {}
         )
     }
 }
@@ -230,6 +289,25 @@ fun StreamListSectionPreview() {
         StreamListSection(
             streams = StreamRepository.sampleStreams,
             onStreamSelected = {}
+        )
+    }
+}
+
+@Preview(name = "QoE Panel Preview", showBackground = true)
+@Composable
+fun QoeOverlayPanelPreview() {
+    LiveStreamPlayerTheme {
+        QoeOverlayPanel(
+            metrics = QoeMetrics(
+                startupTimeMs = 1250L,
+                rebufferCount = 1,
+                totalRebufferMs = 450L,
+                currentBitrateKbps = 2400L,
+                currentResolution = "1920x1080",
+                estimatedBandwidthKbps = 5200L,
+                droppedFrames = 2
+            ),
+            onClose = {}
         )
     }
 }

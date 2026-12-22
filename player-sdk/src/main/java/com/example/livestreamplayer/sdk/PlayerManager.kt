@@ -1,7 +1,6 @@
 package com.example.livestreamplayer.sdk
 
 import android.content.Context
-import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -52,6 +51,9 @@ class PlayerManager @Inject constructor(
         .setTrackSelector(trackSelector)
         .build()
 
+    val qoeTracker = QoeTracker()
+    val qoeMetrics = qoeTracker.metrics
+
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
@@ -59,6 +61,7 @@ class PlayerManager @Inject constructor(
     private var progressJob: Job? = null
 
     init {
+        exoPlayer.addAnalyticsListener(qoeTracker)
         exoPlayer.addListener(createPlayerListener())
         startProgressTracking()
     }
@@ -109,6 +112,7 @@ class PlayerManager @Inject constructor(
         isHls: Boolean = true,
         isDash: Boolean = false
     ) {
+        qoeTracker.resetSession()
         val mimeType = when {
             isHls -> MimeTypes.APPLICATION_M3U8
             isDash -> MimeTypes.APPLICATION_MPD
