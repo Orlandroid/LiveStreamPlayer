@@ -56,6 +56,10 @@ class MainViewModel
         }
     }
 
+    fun pause() {
+        playerManager.pause()
+    }
+
     fun seekToLiveEdge() {
         playerManager.seekToLiveEdge()
     }
