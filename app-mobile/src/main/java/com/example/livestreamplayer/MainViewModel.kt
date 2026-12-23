@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.media3.common.util.UnstableApi
+import com.example.livestreamplayer.sdk.LiveLatencyProfile
 import com.example.livestreamplayer.sdk.PlayerManager
 import com.example.livestreamplayer.sdk.StreamItem
 import com.example.livestreamplayer.sdk.StreamRepository
@@ -61,6 +62,10 @@ class MainViewModel
 
     fun setQuality(quality: VideoQuality) {
         playerManager.setQuality(quality)
+    }
+
+    fun setLiveLatencyProfile(profile: LiveLatencyProfile) {
+        playerManager.setLiveLatencyProfile(profile)
     }
 
     fun retry() {

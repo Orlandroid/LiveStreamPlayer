@@ -19,6 +19,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.example.livestreamplayer.sdk.LiveLatencyProfile
 import com.example.livestreamplayer.sdk.PlayerManager
 import com.example.livestreamplayer.sdk.PlayerUiState
 import com.example.livestreamplayer.sdk.QoeMetrics
@@ -64,6 +65,7 @@ fun MainScreen(
                     onGoLiveClick = { viewModel.seekToLiveEdge() },
                     onRetryClick = { viewModel.retry() },
                     onQualitySelected = { viewModel.setQuality(it) },
+                    onLatencyProfileSelected = { viewModel.setLiveLatencyProfile(it) },
                     onToggleQoe = { viewModel.toggleQoePanel() }
                 )
 
@@ -155,6 +157,7 @@ private fun PlayerControlsSection(
     onGoLiveClick: () -> Unit,
     onRetryClick: () -> Unit,
     onQualitySelected: (VideoQuality) -> Unit,
+    onLatencyProfileSelected: (LiveLatencyProfile) -> Unit,
     onToggleQoe: () -> Unit
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
@@ -209,6 +212,24 @@ private fun PlayerControlsSection(
                     onClick = { onQualitySelected(quality) },
                     label = { Text(quality.label) }
                 )
+            }
+        }
+
+        if (uiState.isLive) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Latency:", style = MaterialTheme.typography.bodyMedium)
+                uiState.availableLatencyProfiles.forEach { profile ->
+                    FilterChip(
+                        selected = uiState.liveLatencyProfile == profile,
+                        onClick = { onLatencyProfileSelected(profile) },
+                        label = { Text(profile.label) }
+                    )
+                }
             }
         }
 
@@ -277,6 +298,7 @@ fun PlayerControlsSectionPreview() {
             onGoLiveClick = {},
             onRetryClick = {},
             onQualitySelected = {},
+            onLatencyProfileSelected = {},
             onToggleQoe = {}
         )
     }
@@ -289,25 +311,6 @@ fun StreamListSectionPreview() {
         StreamListSection(
             streams = StreamRepository.sampleStreams,
             onStreamSelected = {}
-        )
-    }
-}
-
-@Preview(name = "QoE Panel Preview", showBackground = true)
-@Composable
-fun QoeOverlayPanelPreview() {
-    LiveStreamPlayerTheme {
-        QoeOverlayPanel(
-            metrics = QoeMetrics(
-                startupTimeMs = 1250L,
-                rebufferCount = 1,
-                totalRebufferMs = 450L,
-                currentBitrateKbps = 2400L,
-                currentResolution = "1920x1080",
-                estimatedBandwidthKbps = 5200L,
-                droppedFrames = 2
-            ),
-            onClose = {}
         )
     }
 }

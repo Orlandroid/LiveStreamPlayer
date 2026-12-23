@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+private const val BITS_TO_KBPS = 1000L
+
 data class QoeMetrics(
     val startupTimeMs: Long = 0L,
     val rebufferCount: Int = 0,
@@ -66,13 +68,13 @@ class QoeTracker : AnalyticsListener {
     }
 
     override fun onBandwidthEstimate(eventTime: AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {
-        _metrics.value = _metrics.value.copy(estimatedBandwidthKbps = bitrateEstimate / 1000)
+        _metrics.value = _metrics.value.copy(estimatedBandwidthKbps = bitrateEstimate / BITS_TO_KBPS)
     }
 
     override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
         mediaLoadData.trackFormat?.let { format ->
             if (format.bitrate != Format.NO_VALUE) {
-                _metrics.value = _metrics.value.copy(currentBitrateKbps = (format.bitrate / 1000).toLong())
+                _metrics.value = _metrics.value.copy(currentBitrateKbps = (format.bitrate / BITS_TO_KBPS))
             }
         }
     }

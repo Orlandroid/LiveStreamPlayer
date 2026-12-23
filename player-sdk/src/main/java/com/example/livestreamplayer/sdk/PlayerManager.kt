@@ -6,6 +6,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,6 +30,12 @@ enum class VideoQuality(val label: String, val height: Int?) {
     P480("480p", 480)
 }
 
+enum class LiveLatencyProfile(val label: String, val targetOffsetMs: Long) {
+    LOW("Low (1s)", 1000L),
+    NORMAL("Normal (3s)", 3000L),
+    STABLE("Stable (6s)", 6000L)
+}
+
 data class PlayerUiState(
     val isPlaying: Boolean = false,
     val playbackState: Int = Player.STATE_IDLE,
@@ -38,7 +45,9 @@ data class PlayerUiState(
     val isLive: Boolean = false,
     val errorMessage: String? = null,
     val currentQuality: VideoQuality = VideoQuality.AUTO,
-    val availableQualities: List<VideoQuality> = VideoQuality.entries
+    val availableQualities: List<VideoQuality> = VideoQuality.entries,
+    val liveLatencyProfile: LiveLatencyProfile = LiveLatencyProfile.NORMAL,
+    val availableLatencyProfiles: List<LiveLatencyProfile> = LiveLatencyProfile.entries
 )
 
 @UnstableApi
@@ -47,12 +56,24 @@ class PlayerManager @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
     private val trackSelector = DefaultTrackSelector(context)
+    private val loadControl = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            15_000,
+            50_000,
+            1_500,
+            3_000
+        )
+        .build()
+
     val exoPlayer: ExoPlayer = ExoPlayer.Builder(context)
         .setTrackSelector(trackSelector)
+        .setLoadControl(loadControl)
         .build()
 
     val qoeTracker = QoeTracker()
     val qoeMetrics = qoeTracker.metrics
+
+    private var currentLatencyProfile = LiveLatencyProfile.NORMAL
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -124,6 +145,11 @@ class PlayerManager @Inject constructor(
             mediaItemBuilder.setMimeType(mimeType)
         }
 
+        val liveConfig = MediaItem.LiveConfiguration.Builder()
+            .setTargetOffsetMs(currentLatencyProfile.targetOffsetMs)
+            .build()
+        mediaItemBuilder.setLiveConfiguration(liveConfig)
+
         val mediaItem = mediaItemBuilder.build()
         exoPlayer.setMediaItem(mediaItem)
         exoPlayer.prepare()
@@ -140,6 +166,19 @@ class PlayerManager @Inject constructor(
         }
         trackSelector.setParameters(builder)
         _uiState.value = _uiState.value.copy(currentQuality = quality)
+    }
+
+    fun setLiveLatencyProfile(profile: LiveLatencyProfile) {
+        currentLatencyProfile = profile
+        _uiState.value = _uiState.value.copy(liveLatencyProfile = profile)
+        exoPlayer.currentMediaItem?.let { mediaItem ->
+            val liveConfig = MediaItem.LiveConfiguration.Builder()
+                .setTargetOffsetMs(profile.targetOffsetMs)
+                .build()
+            val updatedItem = mediaItem.buildUpon().setLiveConfiguration(liveConfig).build()
+            exoPlayer.setMediaItem(updatedItem)
+            exoPlayer.prepare()
+        }
     }
 
     fun retry() {
