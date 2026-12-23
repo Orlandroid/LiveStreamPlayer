@@ -45,7 +45,7 @@ class MainViewModel
     private fun playStream(stream: StreamItem) {
         val isHls = stream.type == StreamType.HLS_LIVE || stream.type == StreamType.HLS_VOD
         val isDash = stream.type == StreamType.DASH_LIVE || stream.type == StreamType.DASH_VOD
-        playerManager.prepareAndPlay(stream.url, isHls = isHls, isDash = isDash)
+        playerManager.prepareAndPlay(stream.url, isHls = isHls, isDash = isDash, adTagUri = stream.adTagUri)
     }
 
     fun togglePlayPause() {

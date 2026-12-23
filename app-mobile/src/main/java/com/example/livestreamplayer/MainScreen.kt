@@ -45,7 +45,8 @@ fun MainScreen(
         VideoPlayerSection(
             playerManager = viewModel.playerManager,
             isLandscape = isLandscape,
-            isLive = uiState.isLive
+            isLive = uiState.isLive,
+            isPlayingAd = uiState.isPlayingAd
         )
 
         if (!isLandscape) {
@@ -85,7 +86,8 @@ fun MainScreen(
 private fun VideoPlayerSection(
     playerManager: PlayerManager,
     isLandscape: Boolean,
-    isLive: Boolean
+    isLive: Boolean,
+    isPlayingAd: Boolean
 ) {
     Box(
         modifier = Modifier
@@ -102,6 +104,16 @@ private fun VideoPlayerSection(
             },
             modifier = Modifier.fillMaxSize()
         )
+
+        if (isPlayingAd) {
+            Badge(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp)
+            ) {
+                Text("AD")
+            }
+        }
 
         if (isLive) {
             Badge(

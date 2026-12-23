@@ -4,7 +4,8 @@ data class StreamItem(
     val title: String,
     val url: String,
     val type: StreamType,
-    val description: String
+    val description: String,
+    val adTagUri: String? = null
 )
 
 enum class StreamType {
@@ -20,10 +21,11 @@ object StreamRepository {
             description = "Apple HLS Advanced Live Stream test card"
         ),
         StreamItem(
-            title = "Big Buck Bunny (HLS VOD)",
+            title = "Big Buck Bunny (HLS VOD + IMA Ads)",
             url = "https://higherlogicdownload.s3.amazonaws.com/IMDA/UploadedImages/hls/sample.m3u8",
             type = StreamType.HLS_VOD,
-            description = "Classic Big Buck Bunny test video in HLS VOD"
+            description = "Classic Big Buck Bunny with Google IMA pre-roll ads",
+            adTagUri = "https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/external/single_ad_samples&sz=640x480&ciu_szs=300x250&gdfp_req=1&output=vast&unviewed_position_start=1&env=vp&impl=s&correlator="
         ),
         StreamItem(
             title = "DASH Live / Clear Key Sample",

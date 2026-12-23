@@ -1,6 +1,7 @@
 package com.example.livestreamplayer.sdk
 
 import android.content.Context
+import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -8,6 +9,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ima.ImaAdsLoader
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +41,7 @@ enum class LiveLatencyProfile(val label: String, val targetOffsetMs: Long) {
 
 data class PlayerUiState(
     val isPlaying: Boolean = false,
+    val isPlayingAd: Boolean = false,
     val playbackState: Int = Player.STATE_IDLE,
     val currentPosition: Long = 0L,
     val duration: Long = 0L,
@@ -65,7 +69,11 @@ class PlayerManager @Inject constructor(
         )
         .build()
 
-    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context)
+    private val imaAdsLoader = ImaAdsLoader.Builder(context).build()
+    private val mediaSourceFactory = DefaultMediaSourceFactory(context)
+        .setAdsLoaderProvider { _ -> imaAdsLoader }
+
+    val exoPlayer: ExoPlayer = ExoPlayer.Builder(context, mediaSourceFactory)
         .setTrackSelector(trackSelector)
         .setLoadControl(loadControl)
         .build()
@@ -84,23 +92,20 @@ class PlayerManager @Inject constructor(
     init {
         exoPlayer.addAnalyticsListener(qoeTracker)
         exoPlayer.addListener(createPlayerListener())
+        imaAdsLoader.setPlayer(exoPlayer)
         startProgressTracking()
     }
 
     private fun createPlayerListener(): Player.Listener {
         return object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                _uiState.value = _uiState.value.copy(playbackState = playbackState)
-                if (playbackState == Player.STATE_READY) {
-                    _uiState.value = _uiState.value.copy(
-                        duration = exoPlayer.duration.coerceAtLeast(0L),
-                        isLive = exoPlayer.isCurrentWindowDynamic
-                    )
-                }
+            override fun onEvents(player: Player, events: Player.Events) {
+                _uiState.value = _uiState.value.copy(
+                    isPlaying = player.isPlaying,
+                    isPlayingAd = player.isPlayingAd,
+                    playbackState = player.playbackState,
+                    duration = player.duration.coerceAtLeast(0L),
+                    isLive = player.isCurrentWindowDynamic
+                )
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -131,7 +136,8 @@ class PlayerManager @Inject constructor(
     fun prepareAndPlay(
         url: String,
         isHls: Boolean = true,
-        isDash: Boolean = false
+        isDash: Boolean = false,
+        adTagUri: String? = null
     ) {
         qoeTracker.resetSession()
         val mimeType = when {
@@ -149,6 +155,12 @@ class PlayerManager @Inject constructor(
             .setTargetOffsetMs(currentLatencyProfile.targetOffsetMs)
             .build()
         mediaItemBuilder.setLiveConfiguration(liveConfig)
+
+        if (!adTagUri.isNullOrEmpty()) {
+            mediaItemBuilder.setAdsConfiguration(
+                MediaItem.AdsConfiguration.Builder(Uri.parse(adTagUri)).build()
+            )
+        }
 
         val mediaItem = mediaItemBuilder.build()
         exoPlayer.setMediaItem(mediaItem)
@@ -207,6 +219,8 @@ class PlayerManager @Inject constructor(
 
     fun release() {
         progressJob?.cancel()
+        imaAdsLoader.setPlayer(null)
+        imaAdsLoader.release()
         exoPlayer.release()
     }
 }
